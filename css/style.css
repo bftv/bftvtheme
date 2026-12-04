@@ -205,3 +205,26 @@ li .media img[alt="Self Service Application"] {
 	display: inline-block;
 	vertical-align: middle;
 }
+
+
+/* Postdoc Hiring Details Page */
+.postdoc-det-col {
+    width: 100%;
+}
+.postdoc-det-col .views-label {
+    display: inline-flex;
+    width: 25%;
+    font-weight: bold;
+    padding: 0.2rem;
+    background-color: #6fcfeb;
+    margin-right: 0.3rem;
+    border-bottom: 1px solid #fff;
+    vertical-align: top;
+}
+
+.postdoc-det-col .field-content {
+    width: 50%;
+    display: inline-block;
+    border-bottom: 1px solid #6fcfeb;
+    padding: 0.2rem;
+}
