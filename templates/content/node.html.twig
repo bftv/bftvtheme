@@ -118,6 +118,9 @@
   {% block content %}
     <div{{ content_attributes.addClass('node__content') }}>
       {{ content }}
+      {% if gsr_secret_setup %}
+        {{ gsr_secret_setup }}
+      {% endif %}
     </div>
   {% endblock %}
 
