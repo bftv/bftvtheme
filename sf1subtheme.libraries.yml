@@ -35,3 +35,9 @@ global-styles:
 #      attributes:
 #        crossorigin: anonymous
 #        integrity: "sha384-cuYeSxntonz0PPNlHhBs68uyIAVpIIOZZ5JqeqvYYIcEL727kskC66kF92t6Xl2V"
+postdoc-docusign:
+  js:
+    js/postdoc-docusign.js: {}
+  dependencies:
+    - core/drupal
+    - core/once
