@@ -9,10 +9,10 @@
             </button>
             <div class="collapse navbar-collapse" id="navbarText">
                 <ul class="navbar-nav mr-auto">
-                    <li v-if="!accessLevels.level0s" class="nav-item"><router-link :to="{name: 'new-apps'}" class="nav-link" @click="loader">New</router-link></li>
-                    <li v-if="!accessLevels.level0s" class="nav-item"><router-link :to="{name: 'pen-apps'}" class="nav-link" @click="loader">Pending</router-link></li>
-                    <li v-if="!accessLevels.level0s" class="nav-item"><router-link :to="{name: 'com-apps'}" class="nav-link" @click="loader">Completed</router-link></li>
-                    <li v-if="!accessLevels.level0s" class="nav-item"><router-link :to="{name: 'rej-apps'}" class="nav-link" @click="loader">Rejected</router-link></li>
+                    <li v-if="!accessLevels.level0s" class="nav-item"><router-link :to="{name: 'new-apps'}" class="nav-link">New</router-link></li>
+                    <li v-if="!accessLevels.level0s" class="nav-item"><router-link :to="{name: 'pen-apps'}" class="nav-link">Pending</router-link></li>
+                    <li v-if="!accessLevels.level0s" class="nav-item"><router-link :to="{name: 'com-apps'}" class="nav-link">Completed</router-link></li>
+                    <li v-if="!accessLevels.level0s" class="nav-item"><router-link :to="{name: 'rej-apps'}" class="nav-link">Rejected</router-link></li>
                     <li v-if="accessLevels.level0s" class="nav-item"><router-link :to="{name: 'my-apps'}" class="nav-link" @click="loader">My Applications</router-link></li>
                     <li v-if="accessLevels.level1" class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" id="nav-mgmt" data-bs-toggle="dropdown">Management</a>
                         <ul class="dropdown-menu" aria-labelledby="nav-mgmt">

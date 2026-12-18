@@ -6,7 +6,8 @@ export default createStore({
     username: drupalSettings.assignments.username,
     email: drupalSettings.assignments.useremail,
     role: drupalSettings.assignments.role,
-    token: drupalSettings.assignments.token,
+    readToken: drupalSettings.assignments.read_token,
+    csrfToken: '',
     curlCode: '',
     curlRole: '',
     curlName: '',
@@ -26,6 +27,9 @@ export default createStore({
   mutations: {
     SET_BASEURL(state, newUrl) {
       state.baseurl = newUrl;
+    },
+    setCsrfToken(state, token) {
+      state.csrfToken = token;
     },
     setCurlCode(state, code) {
       state.curlCode = code;
@@ -71,58 +75,75 @@ export default createStore({
         commit('SET_BASEURL', 'https://web.bftv.ucdavis.edu/gsr');
       }
     },
-    fetchUserData({ commit, state }) {
-      axios.post(state.baseurl+'/connector.php', {
-        crossDomain: true,
-        loginid: state.username,
-        token: state.token,
-        email: state.email,
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      }).then(response => {
+    async fetchUserData({ commit, state }) {
+      try {
+        const response = await axios.post(
+          state.baseurl + '/session.php',
+          {
+            readToken: state.readToken
+          },
+          {
+            withCredentials: true
+          }
+        );
+
         const data = response.data;
-        commit('setCurlCode', data.response);
-        if (data.response == 1 || data.response == 3) {
-          commit('setCurlRole', data.userrole);
-          commit('setCurlName', data.username);
-          commit('setCurlDep', data.userdep);
-          commit('setCurlTeam', data.userteam);
-          commit('setAuthenticated', data.authenticated);
-          commit('setCurlDev', data.userdev);
-          if(data.authenticated){
-            commit('setAuthText', 'Authenticated');
-          } else {
-            commit('setAuthText', 'not authenticated');
-          }
-          let accessLevels = { level0s: false, level0r: false, level0: false, level1: false, level2: false };
-          switch (data.userrole) {
-            case 'superadmin':
-              accessLevels = { level0s: false, level0r: true, level0: true, level1: true, level2: true };
-              break;
-            case 'orgadmin':
-              accessLevels = { level0s: false, level0r: true, level0: true, level1: true, level2: false };
-              break;
-            case 'editor':
-              accessLevels = { level0s: false, level0r: false, level0: true, level1: false, level2: false };
-              break;
-            case 'viewer':
-              accessLevels = { level0s: false, level0r: true, level0: false, level1: false, level2: false };
-              break;
-            case 'submitter':
-              accessLevels = { level0s: true, level0r: false, level0: false, level1: false, level2: false };
-              break;
-          }
-          commit('setAccessLevels', accessLevels);
-          const viewerRoles = ['viewer', 'submitter'];
-          commit('setViewerMode', viewerRoles.includes(data.userrole));
+        commit('setCurlCode', data.code);
+        commit('setCurlRole', data.userrole);
+        commit('setCurlName', data.username);
+        commit('setCurlDep', data.userdep);
+        commit('setCurlTeam', data.userteam);
+        commit('setCurlDev', data.userdev);
+        commit('setAuthenticated', data.authenticated === true);
+        commit('setCsrfToken', data.csrfToken || '');
+
+        if(data.csrfToken){
+          axios.defaults.headers.common['X-CSRF-Token'] = data.csrfToken;
         } else {
-          commit('setCurlRole', 'anonymous');
+          delete axios.defaults.headers.common['X-CSRF-Token'];
         }
-      }).catch(error => {
-        console.log(error);
-      });
-    },
+
+        if(data.authenticated){
+          commit('setAuthText', 'Authenticated');
+        } else {
+          commit('setAuthText', 'Read Only Mode');
+        }
+
+        let accessLevels = {level0s: false, level0r: false, level0: false, level1: false, level2: false};
+        switch(data.userrole){
+          case 'superadmin':
+            accessLevels = {level0s: false, level0r: true, level0: true, level1: true, level2: true};
+            break;
+          case 'orgadmin':
+            accessLevels = {level0s: false, level0r: true, level0: true, level1: true, level2: false};
+            break;
+          case 'editor':
+            accessLevels = {level0s: false, level0r: false, level0: true, level1: false, level2: false};
+            break;
+          case 'viewer':
+            accessLevels = {level0s: false, level0r: true, level0: false, level1: false, level2: false};
+            break;
+          case 'submitter':
+            accessLevels = {level0s: true, level0r: false, level0: false, level1: false, level2: false};
+            break;
+        }
+
+        commit('setAccessLevels', accessLevels);
+        const viewerRoles = ['viewer', 'submitter'];
+        commit('setViewerMode', viewerRoles.includes(data.userrole));
+
+        return data;
+      } catch(error){
+        if(error.response?.status === 401){
+          commit('setCurlRole', 'anonymous');
+          commit('setCurlName', '');
+          commit('setAuthenticated', false);
+          commit('setAuthText', 'not authenticated');
+          return {authenticated: false, code: 401};
+        }
+        throw error;
+      }
+  },
     // ... other actions ...
   },
   getters: {

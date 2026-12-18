@@ -23,13 +23,13 @@
         <div class="text-end">
           <span style="font-size: 0.75rem;">
             Records Per Page
-            <select id="parent_search" class="fs-6 rpp" v-model="pageSize">
-              <option value="10">10</option>
-              <option value="25">25</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-              <option value="250">250</option>
-              <option value="500">500</option>
+            <select id="records_per_page" class="fs-6 rpp" v-model.number="pageSize">
+              <option :value="10">10</option>
+              <option :value="25">25</option>
+              <option :value="50">50</option>
+              <option :value="100">100</option>
+              <option :value="250">250</option>
+              <option :value="500">500</option>
             </select>
           </span>
         </div>
@@ -55,44 +55,43 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-if="listData.length > 5">
+            <tr>
               <td>&nbsp;</td>
               <td>&nbsp;</td>
               <td>
-                <select id="department_search" class="fs-6" v-model="searchDepartment">
-                  <option value=""></option>
-                  <option v-for="department in departments" :key="department" :value="department">{{ department }}</option>
-                </select>
+                <div class="search-input-wrapper">
+                  <select id="department_search" class="fs-6" v-model="searchDepartment">
+                    <option value=""></option>
+                    <option v-for="department in departments" :key="department.id" :value="department">{{ department }}</option>
+                  </select>
+                  <button v-if="searchDepartment" type="button" class="search-clear-btn search-clear-btn-select" @click="searchDepartment = ''" aria-label="Clear department filter">×</button>
+                </div>
               </td>
               <td>&nbsp;</td>
             </tr>
-            <tr v-for="temp in filteredData">
+            <tr v-if="filteredListData.length === 0">
+              <td colspan="4" class="text-center text-muted">
+                No matching records found.
+              </td>
+            </tr>
+            <tr v-for="temp in paginatedListData" :key="temp.id">
               <td class="text-capitalize">{{ temp.type }}</td>
               <td>{{ temp.description }}</td>
               <td>{{ temp.department }}</td>
-              <td><a href="" @click="selectRecord(temp)" data-bs-toggle="modal" data-bs-target="#modal-edit-email" title="Edit e-mail template"><i class="fa-solid fa-pen-to-square"></i></a> <a href="" @click="selectRecord(temp)" data-bs-toggle="modal" data-bs-target="#modal-restore" title="Restore default template"><i class="fa-solid fa-arrow-rotate-right"></i></a></td>
+              <td><a href="#" @click.prevent="selectRecord(temp)" data-bs-toggle="modal" data-bs-target="#modal-edit-email" title="Edit e-mail template"><i class="fa-solid fa-pen-to-square"></i></a> <a href="#" @click.prevent="selectRecord(temp)" data-bs-toggle="modal" data-bs-target="#modal-restore" title="Restore default template"><i class="fa-solid fa-arrow-rotate-right"></i></a></td>
             </tr>
           </tbody>
         </table>
-        <nav v-if="fullLength > pageSize" aria-label="Page navigation">
-          <ul class="pagination pagination-sm justify-content-center">
-            <li class="page-item" :class="{ disabled: currentPage === 1 }">
-              <button class="page-link" @click="firstPage" :disabled="currentPage === 1"><i class="fa-solid fa-angles-left"></i></button>
-            </li>
-            <li class="page-item" :class="{ disabled: currentPage === 1 }">
-              <button class="page-link" @click="prevPage" :disabled="currentPage === 1"><i class="fa-solid fa-angle-left"></i></button>
-            </li>
-            <li class="page-item" v-for="n in totalPages" :key="n" :class="{ active: currentPage === n }">
-              <button class="page-link" @click="goToPage(n)">{{ n }}</button>
-            </li>
-            <li class="page-item" :class="{ disabled: currentPage === totalPages }">
-              <button class="page-link" @click="nextPage" :disabled="currentPage === totalPages"><i class="fa-solid fa-angle-right"></i></button>
-            </li>
-            <li class="page-item" :class="{ disabled: currentPage === totalPages }">
-              <button class="page-link" @click="lastPage" :disabled="currentPage === totalPages"><i class="fa-solid fa-angles-right"></i></button>
-            </li>
-          </ul>
-        </nav>
+        <PaginationControls
+          :current-page="currentPage"
+          :total-pages="totalPages"
+          :visible-pages="visiblePages"
+          @go-to-page="goToPage"
+          @first-page="firstPage"
+          @previous-page="prevPage"
+          @next-page="nextPage"
+          @last-page="lastPage"
+        />
       </div>
     </div>
     <div v-else>
@@ -171,23 +170,24 @@
 </template>
 
 <script>
-import axios from 'axios';;
+import axios from 'axios';
+import PaginationControls from './PaginationControls.vue';
 import { globalMixin } from '../mixins/globalMixin.js';
 export default {
+  components: {
+    PaginationControls
+  },
   mixins: [globalMixin],
   name: 'EmailManagement',
   watch: {
-    pageSize(newSize) {console.log(newSize);
-      newSize = parseInt(newSize);
-      if (newSize > 0) {
-        this.totalPages = Math.ceil(this.fullLength / newSize);
-        this.currentPage = 1; // Reset to first page
-      }
+    searchDepartment() {
+      this.resetClientPagination();
     }
   },
 
   data() {
     return {
+      serverSidePagination: false,
       searchDepartment: ''
     };
   },
@@ -208,8 +208,6 @@ export default {
 
       axios.post(this.baseurl+'/email-update.php', {
         crossDomain: true,
-        myid: this.username,
-        token: this.token,
         id: did, depid: depid, subject: es, body: eb,
         headers: {
           'Content-Type': 'application/json'
@@ -248,8 +246,6 @@ export default {
       axios.post(this.baseurl+'/email-restore.php', {
         crossDomain: true,
         id: did, depid: depid, type: et,
-        myid: this.username,
-        token: this.token,
         headers: {
           'Content-Type': 'application/json'
         }
@@ -279,17 +275,21 @@ export default {
     },
   },
   computed: {
-    filteredData() {
-      const start = (this.currentPage - 1) * this.pageSize;
-      const end = start + this.pageSize;
-      let conditions = [];
-      if(this.searchDepartment != ''){
-        conditions.push(applicant => { return applicant.department == this.searchDepartment; });
+    filteredListData() {
+      if(this.searchDepartment === ''){
+        return this.listData;
       }
-      if (conditions.length === 0) {
-        return this.listData.slice(start, end);
-      }
-      return this.listData.filter(applicant => conditions.every(condition => condition(applicant))).slice(start, end);
+      return this.listData.filter(template =>
+        template.department === this.searchDepartment
+      );
+    },
+    fullLength() {
+      return this.filteredListData.length;
+    },
+    paginatedListData() {
+      const pageSize = Number(this.pageSize);
+      const start = (this.currentPage - 1) * pageSize;
+      return this.filteredListData.slice(start, start + pageSize);
     }
   }
 };

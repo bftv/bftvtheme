@@ -28,13 +28,13 @@
         <div class="text-end">
           <span style="font-size: 0.75rem;">
             Records Per Page
-            <select id="parent_search" class="fs-6 rpp" v-model="pageSize">
-              <option value="10">10</option>
-              <option value="25">25</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-              <option value="250">250</option>
-              <option value="500">500</option>
+            <select id="parent_search" class="fs-6 rpp" v-model.number="pageSize">
+              <option :value="10">10</option>
+              <option :value="25">25</option>
+              <option :value="50">50</option>
+              <option :value="100">100</option>
+              <option :value="250">250</option>
+              <option :value="500">500</option>
             </select>
           </span>
         </div>
@@ -73,16 +73,25 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-if="listData.length > 5">
-              <td><input type="text" id="user_name_search" class="fs-6" v-model="searchTextUser"></td>
+            <tr>
               <td>
-                <select id="department_search" class="fs-6" v-model="searchDepartment">
-                  <option value=""></option>
-                  <option v-for="department in departments" :key="department" :value="department">{{ department }}</option>
-                </select>
+                <div class="search-input-wrapper">
+                  <input type="text" id="user_name_search" class="fs-6" v-model="searchTextUser">
+                  <button v-if="searchTextUser" type="button" class="search-clear-btn" @click="clearUserSearch()" aria-label="Clear User search">×</button>
+                </div>
               </td>
               <td>
-                <select id="role_search" class="fs-6" v-model="searchRole">
+                <div class="search-input-wrapper">
+                  <select id="department_search" class="fs-6" v-model="searchDepartment">
+                    <option value=""></option>
+                    <option v-for="department in departments" :key="department" :value="department">{{ department }}</option>
+                  </select>
+                  <button v-if="searchDepartment" type="button" class="search-clear-btn search-clear-btn-select" @click="searchDepartment = ''" aria-label="Clear department filter">×</button>
+                </div>
+              </td>
+              <td>
+                <div class="search-input-wrapper">
+                  <select id="role_search" class="fs-6" v-model="searchRole">
                   <option value=""></option>
                   <option v-if="accessLevels.level2" value="superadmin">SuperAdmin</option>
                   <option value="orgadmin">OrgAdmin</option>
@@ -90,38 +99,36 @@
                   <option value="viewer">Viewer</option>
                   <option value="submitter">Submitter</option>
                 </select>
+                <button v-if="searchRole" type="button" class="search-clear-btn search-clear-btn-select" @click="searchRole = ''" aria-label="Clear role filter">×</button>
+                </div>
               </td>
               <td>&nbsp;</td>
               <td>&nbsp;</td>
             </tr>
-            <tr v-for="person in filteredData">
+            <tr v-if="filteredListData.length === 0">
+              <td colspan="5" class="text-center text-muted">
+                No matching records found.
+              </td>
+            </tr>
+            <tr v-for="person in paginatedListData" :key="person.id || person.email">
               <td>{{ person.firstname }} {{ person.lastname }}</td>
               <td>{{ person.department }}</td>
               <td class="text-capitalize">{{ person.role }}</td>
               <td><span title="It shows user status." v-html="person.status == 1 ? '<i class=\'fa-solid fa-check color-green\'></i>' : '<i class=\'fa-solid fa-x color-red\'></i>'"></span></td>
-              <td><a v-if="accessLevels.level1" href="" @click="selectRecord(person)" data-bs-toggle="modal" data-bs-target="#modal-user" title="Edit user"><i class="fa-solid fa-pen-to-square"></i></a> <a v-if="accessLevels.level1" href="" @click="selectRecord(person)" data-bs-toggle="modal" data-bs-target="#modal-del-user" title="Delete user"><i class="fa-solid fa-circle-xmark"></i></a></td>
+              <td><a v-if="accessLevels.level1" href="#" @click.prevent="selectOtherRecord(person)" data-bs-toggle="modal" data-bs-target="#modal-user" title="Edit user"><i class="fa-solid fa-pen-to-square"></i></a> <a v-if="accessLevels.level1" href="#" @click.prevent="selectOtherRecord(person)" data-bs-toggle="modal" data-bs-target="#modal-del-user" title="Delete user"><i class="fa-solid fa-circle-xmark"></i></a></td>
             </tr>
           </tbody>
         </table>
-        <nav v-if="fullLength > pageSize" aria-label="Page navigation">
-          <ul class="pagination pagination-sm justify-content-center">
-            <li class="page-item" :class="{ disabled: currentPage === 1 }">
-              <button class="page-link" @click="firstPage" :disabled="currentPage === 1"><i class="fa-solid fa-angles-left"></i></button>
-            </li>
-            <li class="page-item" :class="{ disabled: currentPage === 1 }">
-              <button class="page-link" @click="prevPage" :disabled="currentPage === 1"><i class="fa-solid fa-angle-left"></i></button>
-            </li>
-            <li class="page-item" v-for="n in totalPages" :key="n" :class="{ active: currentPage === n }">
-              <button class="page-link" @click="goToPage(n)">{{ n }}</button>
-            </li>
-            <li class="page-item" :class="{ disabled: currentPage === totalPages }">
-              <button class="page-link" @click="nextPage" :disabled="currentPage === totalPages"><i class="fa-solid fa-angle-right"></i></button>
-            </li>
-            <li class="page-item" :class="{ disabled: currentPage === totalPages }">
-              <button class="page-link" @click="lastPage" :disabled="currentPage === totalPages"><i class="fa-solid fa-angles-right"></i></button>
-            </li>
-          </ul>
-        </nav>
+        <PaginationControls
+          :current-page="currentPage"
+          :total-pages="totalPages"
+          :visible-pages="visiblePages"
+          @go-to-page="goToPage"
+          @first-page="firstPage"
+          @previous-page="prevPage"
+          @next-page="nextPage"
+          @last-page="lastPage"
+        />
       </div>
       <!-- Modal Add -->
       <div class="modal fade" id="modal-add-user" tabindex="-1" aria-labelledby="modal-add-user-label" aria-hidden="true">
@@ -292,6 +299,13 @@
                     </select>
                   </div>
                 </div>
+                <div v-if="curlRole === 'superadmin' && selectedRecord.role === 'viewer'" class="row m-2">
+                  <div class="col-md-6 offset-md-4">
+                    <input type="checkbox" id="viewall" name="viewall" :checked="selectedRecord.view_all == '1'" />
+                    <label class="radio-check-label" for="viewall">View College Level Records</label>
+                  <div class="form-text">Check this box only if the user is HR/Payroll and overseeing all the departments.</div>
+                </div>
+              </div>
                 <div class="row m-2">
                   <div class="col-md-4 fw-bold text-end" :class="{'required': selectedRecord.role === 'editor'}">
                       Team
@@ -340,22 +354,29 @@
 
 <script>
   import axios from 'axios';
+  import PaginationControls from './PaginationControls.vue';
   import { globalMixin } from '../mixins/globalMixin.js';
   export default {
+    components: {
+      PaginationControls
+    },
     mixins: [globalMixin],
     name: 'UserManagement',
     watch: {
-      pageSize(newSize) {console.log(newSize);
-        newSize = parseInt(newSize);
-        if (newSize > 0) {
-          this.totalPages = Math.ceil(this.fullLength / newSize);
-          this.currentPage = 1; // Reset to first page
-        }
+      searchTextUser() {
+        this.resetClientPagination();
+      },
+      searchDepartment() {
+        this.resetClientPagination();
+      },
+      searchRole() {
+        this.resetClientPagination();
       }
     },
 
     data() {
       return {
+        serverSidePagination: false,
         selectedRole: '',
         searchTextUser: '',
         searchDepartment: '',
@@ -368,6 +389,9 @@
       this.getDataList(url, 'users')
     },
     methods: {
+      clearUserSearch(){
+        this.searchTextUser = '';
+      },
       addUser(e) {
         e.preventDefault();
         this.loading = true;
@@ -381,18 +405,16 @@
         axios.post(this.baseurl+'/user-add.php', {
           crossDomain: true,
           email: usremail, role: usrrole, team: team,
-          myid: this.username,
-          token: this.token,
           headers: {
             'Content-Type': 'application/json'
           }
-        }).then(response => {console.log(response);
+        }).then(response => {
           this.screenmsg = response.data.message,
           this.screenmsgtype = "success",
           this.screenmsgicon = this.successicon,
           this.listData = response.data.users,
           this.listData.sort(this.sortFname)
-        }).catch(error => {console.log(error);
+        }).catch(error => {
           if(error.response.data.message){
             this.screenmsg = error.response.data.message
           } else if(error.data.message){
@@ -425,6 +447,7 @@
         var usrstatus = document.getElementById('status_check').checked;
         var usrname = document.getElementById('fullname').value;
         var usrsrc = document.getElementById('data_source').value;
+        var vall = document.getElementById('viewall')?.checked || false;
         var team = '';
         var action = '';
         if(document.querySelector('input[name="team"]:checked')){
@@ -435,6 +458,11 @@
         } else {
           usrstatus = 0;
         }
+        if(vall == true){
+          vall = 1;
+        } else {
+          vall = 0;
+        }
         if(e.submitter.name == 'refresh-user'){
           action = 'refresh'
         } else {
@@ -442,9 +470,7 @@
         }
         axios.post(this.baseurl+'/user-update.php', {
           crossDomain: true,
-          cfname: usrcfname, clname: usrclname, role: usrrole, team: team, email: usremail, phone: usrphone, enabled: usrstatus, name: usrname, department: usrdep, datasource: usrsrc,
-          myid: this.username,
-          token: this.token,
+          cfname: usrcfname, clname: usrclname, role: usrrole, viewall: vall, team: team, email: usremail, phone: usrphone, enabled: usrstatus, name: usrname, department: usrdep, datasource: usrsrc,
           mode: action,
           headers: {
             'Content-Type': 'application/json'
@@ -483,8 +509,6 @@
           crossDomain: true,
           email: usremail,
           department: dep,
-          myid: this.username,
-          token: this.token,
           headers: {
             'Content-Type': 'application/json'
           }
@@ -514,25 +538,42 @@
       },
     },
     computed: {
-      filteredData() {
-        const start = (this.currentPage - 1) * this.pageSize;
-        const end = start + this.pageSize;
-        let conditions = [];
-        if (this.searchTextUser.length >= 3) {
-          conditions.push(applicant => this.matchesSearch(applicant.firstname, this.searchTextUser) || this.matchesSearch(applicant.lastname, this.searchTextUser));
+      filteredListData() {
+        const conditions = [];
+        if(this.searchTextUser.length >= 3){
+          conditions.push(user =>
+            this.matchesSearch(user.firstname, this.searchTextUser) || this.matchesSearch(user.lastname, this.searchTextUser)
+          );
         }
-        if(this.searchDepartment != ''){
-          conditions.push(applicant => { return applicant.department == this.searchDepartment; });
+        if(this.searchDepartment !== ''){
+          conditions.push(user =>
+            user.department === this.searchDepartment
+          );
         }
-        if(this.searchRole != ''){
-          conditions.push(applicant => this.matchesSearch(applicant.role, this.searchRole));
+        if(this.searchRole !== ''){
+          conditions.push(user =>
+            this.matchesSearch(user.role, this.searchRole)
+          );
         }
-        if (conditions.length === 0) {
-          return this.listData.slice(start, end);
+        if(conditions.length === 0){
+          return this.listData;
         }
-        return this.listData.filter(applicant => conditions.every(condition => condition(applicant))).slice(start, end);
+        return this.listData.filter(user =>
+          conditions.every(condition =>
+            condition(user)
+          )
+        );
+      },
+      fullLength() {
+        return this.filteredListData.length;
+      },
+      paginatedListData() {
+        const pageSize = Number(this.pageSize);
+        const start = (this.currentPage - 1) * pageSize;
+        const end = start + pageSize;
+        return this.filteredListData.slice(start, end);
       }
-    }
+    },
   };
 </script>
 

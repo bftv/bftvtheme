@@ -540,3 +540,182 @@ a.fa-single-edit:visited {
     width: auto !important;
     padding: .25em .25em !important;
 }
+.search-input-wrapper {
+  position: relative;
+}
+
+.search-input-wrapper input {
+  width: 100%;
+  padding-right: 1.5rem;
+}
+
+.search-input-wrapper select {
+  padding-right: 2rem;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #6c757d;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0;
+}
+
+.search-clear-btn-select {
+    padding-right: 0.5em;
+}
+
+.search-clear-btn:hover {
+  color: #000;
+}
+
+/*-----Workflow CSS-------*/
+.workflow {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+/*
+ * Each step overlaps the previous step slightly.
+ * The clip-path creates the arrow/chevron shape.
+ */
+.workflow-step {
+  --step-background: #c7dcf4;
+  --step-text: #244b72;
+
+  position: relative;
+  flex: 1 0 175px;
+  min-height: 58px;
+  margin-left: -18px;
+  padding: 10px 28px 10px 38px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  background-color: var(--step-background);
+  color: var(--step-text);
+
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.2;
+
+  clip-path: polygon(
+    0 0,
+    calc(100% - 20px) 0,
+    100% 50%,
+    calc(100% - 20px) 100%,
+    0 100%,
+    20px 50%
+  );
+
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+/* Keep the first step from overlapping the container edge. */
+.workflow-step:first-child {
+  margin-left: 0;
+  padding-left: 20px;
+
+  clip-path: polygon(
+    0 0,
+    calc(100% - 20px) 0,
+    100% 50%,
+    calc(100% - 20px) 100%,
+    0 100%
+  );
+}
+
+/* Completed stages: bright blue. */
+.workflow-step.completed {
+  --step-background: #335377;
+  --step-text: #ffffff;
+}
+
+/* Current stage: stronger/darker blue. */
+.workflow-step.current {
+  --step-background: #075fae;
+  --step-text: #ffffff;
+
+  z-index: 2;
+  box-shadow: 0 3px 8px rgb(0 72 130 / 25%);
+}
+
+/* Stages that have not been reached yet. */
+.workflow-step.pending {
+  --step-background: #d9e9f8;
+  --step-text: #42627f;
+}
+
+.step-number {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+
+  width: 25px;
+  height: 25px;
+
+  border: 1px solid currentColor;
+  border-radius: 50%;
+
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.step-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+/* Keyboard/accessibility emphasis for the current stage. */
+.workflow-step[aria-current="step"] {
+  outline: 3px solid rgb(7 95 174 / 20%);
+  outline-offset: 2px;
+}
+.workflow-check {
+  font-size: 0.9em;
+  color: inherit;
+}
+
+/* Smaller screens remain horizontally scrollable. */
+@media (max-width: 768px) {
+  .workflow-step {
+    flex-basis: 155px;
+    min-height: 54px;
+    padding-right: 25px;
+    padding-left: 34px;
+    font-size: 0.8rem;
+  }
+
+  .step-number {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.modal-scroll-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.modal-scroll-form .modal-body {
+  overflow-y: auto;
+  min-height: 0;
+}

@@ -77,7 +77,7 @@
         </div>
         <div class="col-md-6">
           <fieldset  class="form-group">
-            <legend>Global Email Templates</legend>
+            <legend>Global GSR Email Templates</legend>
             <div v-if="!hidebody" class='table-responsive mt-2'>
               <table class='table table-bordered table-hover table-striped'>
                 <thead class='thead-light'>
@@ -97,6 +97,40 @@
           </fieldset>
         </div>
       </div>
+      <div v-if="!hidebody" class="row">
+        <div class="col-md-12">
+          <fieldset  class="form-group">
+            <legend>Quarter Dates</legend>
+            <div  v-if="accessLevels.level2" class="col-md-12 text-end">
+              <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-add-quarter">+ Add a Quarter</button>
+            </div>
+            <div class='table-responsive mt-2'>
+              <table class='table table-bordered table-hover table-striped'>
+                <thead class='thead-light'>
+                  <tr>
+                    <th>Quarter</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Pay Period Start Date</th>
+                    <th>Pay Period End Date</th>
+                    <th>&nbsp;</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="quarter in quarter_dates" :key="quarter.id">
+                    <td>{{ quarter.quarter }}</td>
+                    <td>{{ convertDateFormat(quarter.start_date, 'date') }}</td>
+                    <td>{{ convertDateFormat(quarter.end_date, 'date') }}</td>
+                    <td>{{ convertDateFormat(quarter.pp_start_date, 'date') }}</td>
+                    <td>{{ convertDateFormat(quarter.pp_end_date, 'date') }}</td>
+                    <td><a href="" @click="selectRecord(quarter)" data-bs-toggle="modal" data-bs-target="#modal-edit-qdate" title="Edit quarter"><i class="fa-solid fa-pen-to-square"></i></a> <a v-if="accessLevels.level2" href="#" @click.prevent="selectRecord(quarter)" data-bs-toggle="modal" data-bs-target="#modal-del-quarter" title="Delete quarter"><i class="fa-solid fa-circle-xmark"></i></a></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </fieldset>
+        </div>
+      </div>
     </div>
     <div v-else>
       <div class="alert alert--error">
@@ -104,8 +138,8 @@
       </div>
     </div>
   </div>
-  <!-- Modal Edit -->
-  <div  v-if="accessLevels.level1" class="modal fade" id="modal-edit-email" tabindex="-1" aria-labelledby="modal-edit-email-label" aria-hidden="true">
+  <!-- Modal Edit E-mail Template -->
+  <div v-if="accessLevels.level1" class="modal fade" id="modal-edit-email" tabindex="-1" aria-labelledby="modal-edit-email-label" aria-hidden="true">
     <div class="modal-dialog modal-xl">
       <div class="modal-content">
         <div class="modal-header">
@@ -143,6 +177,118 @@
       </div>
     </div>
   </div>
+  <!-- Modal Edit Quarter Dates -->
+  <div v-if="accessLevels.level1" class="modal fade" id="modal-edit-qdate" tabindex="-1" aria-labelledby="modal-edit-qdate-label" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3 class="modal-title fs-5" id="modal-edit-email">Update Quarter Date</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" @click="unsetSelectedRecord()"></button>
+        </div>
+        <form method="post" @submit.prevent="updateQuarter" id="update_quarter_form">
+          <div class="modal-body">
+            <div class="row">
+              <div class="col-md-4">
+                <label class="required" for="upd_quarter">Quarter</label>
+                <input type="text" id="upd_quarter" name="upd_quarter" :value="selectedRecord.quarter" @input="updateField('quarter', $event)" required>
+              </div>
+              <div class="col-md-4">
+                <label class="required" for="upd_start_date">Start Date</label>
+                <input type="date" id="upd_start_date" name="upd_start_date" :value="selectedRecord.start_date" @input="updateField('start_date', $event)" required>
+              </div>
+              <div class="col-md-4">
+                <label class="required" for="upd_end_date">End Date</label>
+                <input type="date" id="upd_end_date" name="upd_end_date" :value="selectedRecord.end_date" @input="updateField('end_date', $event)" required>
+              </div>
+            </div>
+            <div class="row mt-3">
+              <div class="col-md-6">
+                <label class="required" for="upd_pp_start_date">Pay Period Start Date</label>
+                <input type="date" id="upd_pp_start_date" name="upd_pp_start_date" :value="selectedRecord.pp_start_date" @input="updateField('pp_start_date', $event)" required>
+              </div>
+              <div class="col-md-6">
+                <label class="required" for="upd_pp_end_date">Pay Period End Date</label>
+                <input type="date" id="upd_pp_end_date" name="upd_pp_end_date" :value="selectedRecord.pp_end_date" @input="updateField('pp_end_date', $event)" required>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <input type="hidden" name="upd_quarterid" id="upd_quarterid" :value="selectedRecord.id" @input="updateField('id', $event)" />
+            <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal" @click="unsetSelectedRecord()">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm">Update</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <!-- Modal Add Quarter Dates -->
+  <div v-if="accessLevels.level1" class="modal fade" id="modal-add-quarter" tabindex="-1" aria-labelledby="modal-add-quarter-label" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3 class="modal-title fs-5" id="modal-edit-email">Add a Quarter</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form method="post" @submit.prevent="addQuarter" id="add_quarter_form">
+          <div class="modal-body">
+            <div class="row">
+              <div class="col-md-4">
+                <label class="required" for="quarter">Quarter</label>
+                <input type="text" id="quarter" name="quarter" required>
+              </div>
+              <div class="col-md-4">
+                <label class="required" for="start_date">Start Date</label>
+                <input type="date" id="start_date" name="start_date" required>
+              </div>
+              <div class="col-md-4">
+                <label class="required" for="end_date">End Date</label>
+                <input type="date" id="end_date" name="end_date" required>
+              </div>
+            </div>
+            <div class="row mt-3">
+              <div class="col-md-6">
+                <label class="required" for="pp_start_date">Pay Period Start Date</label>
+                <input type="date" id="pp_start_date" name="pp_start_date" required>
+              </div>
+              <div class="col-md-6">
+                <label class="required" for="pp_end_date">Pay Period End Date</label>
+                <input type="date" id="pp_end_date" name="pp_end_date" required>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <!-- Modal Delete Quarter -->
+  <div  v-if="accessLevels.level2" class="modal fade" id="modal-del-quarter" tabindex="-1" aria-labelledby="modal-del-quarter-label" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3 class="modal-title fs-5" id="modal-del-quarter-label">Delete Quarter</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" @click="unsetSelectedRecord()"></button>
+        </div>
+        <form method="post" @submit.prevent="delQuarter">
+          <div class="modal-body">
+            <div class="row m-2">
+              <div class="col-md-12 mt-1">
+                <span>Are you sure to delete <strong>{{ selectedRecord.quarter }} quarter</strong> from the system?</span>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <input type="hidden" name="del_qid" id="del_qid" :value="selectedRecord.id" />
+            <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal" @click="unsetSelectedRecord()">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm">Yes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script>
@@ -170,14 +316,12 @@
           gurl = document.getElementById('gsrmgmt').value;
         }
         if(document.getElementById('gsrform')){
-          gfrm = document.getElementById('gsrform').value;console.log(gfrm);
+          gfrm = document.getElementById('gsrform').value;
         }
         var gemail = document.getElementById('genericemail').value;
         var sid = document.getElementById('settingid').value;
         axios.post(this.baseurl+'/settings-update.php', {
           crossDomain: true,
-          myid: this.username,
-          token: this.token,
           id: sid, baseurl: burl, gsrurl: gurl, gsrform: gfrm, genericemail: gemail,
           headers: {
             'Content-Type': 'application/json'
@@ -214,8 +358,6 @@
 
         axios.post(this.baseurl+'/email-update.php', {
           crossDomain: true,
-          myid: this.username,
-          token: this.token,
           id: did, depid: depid, subject: es, body: eb,
           headers: {
             'Content-Type': 'application/json'
@@ -238,6 +380,118 @@
           this.code = error.response.status
         }).finally(() => {
           this.unsetSelectedRecord();
+          modal.hide();
+          this.loading = false;
+        });
+        window.scrollTo(0, 400);
+      },
+      updateQuarter(e) {
+        e.preventDefault();
+        this.loading = true;
+        var modal = bootstrap.Modal.getInstance(document.getElementById('modal-edit-qdate'));
+        var qid = document.getElementById('upd_quarterid').value;
+        var qua = document.getElementById('upd_quarter').value;
+        var qs = document.getElementById('upd_start_date').value;
+        var qe = document.getElementById('upd_end_date').value;
+        var ppqs = document.getElementById('upd_pp_start_date').value;
+        var ppqe = document.getElementById('upd_pp_end_date').value;
+
+        axios.post(this.baseurl+'/quarter-update.php', {
+          crossDomain: true,
+          id: qid, quarter: qua, start_date: qs, end_date: qe, pp_start_date: ppqs, pp_end_date: ppqe
+        },{
+          headers: {'Content-Type': 'application/json'}
+        }).then(response => {
+          this.screenmsg = response.data.message,
+          this.screenmsgtype = "success",
+          this.screenmsgicon = this.successicon,
+          this.quarter_dates = response.data.quarter_dates;
+        }).catch(error => {
+          if(error.response.data.message){
+            this.screenmsg = error.response.data.message
+          } else if(error.data.message){
+            this.screenmsg = error.data.message
+          } else {
+            this.screenmsg = error.message
+          }
+          this.screenmsgtype = "error",
+          this.screenmsgicon = this.erroricon,
+          this.code = error.response.status
+        }).finally(() => {
+          this.unsetSelectedRecord();
+          document.getElementById('update_quarter_form').reset();
+          modal.hide();
+          this.loading = false;
+        });
+        window.scrollTo(0, 400);
+      },
+      addQuarter(e) {
+        e.preventDefault();
+        this.loading = true;
+        var modal = bootstrap.Modal.getInstance(document.getElementById('modal-add-quarter'));
+        var qua = document.getElementById('quarter').value;
+        var qs = document.getElementById('start_date').value;
+        var qe = document.getElementById('end_date').value;
+        var ppqs = document.getElementById('pp_start_date').value;
+        var ppqe = document.getElementById('pp_end_date').value;
+
+        axios.post(this.baseurl+'/quarter-add.php', {
+          crossDomain: true,
+          quarter: qua, start_date: qs, end_date: qe, pp_start_date: ppqs, pp_end_date: ppqe
+        },{
+          headers: {'Content-Type': 'application/json'}
+        }).then(response => {
+          this.screenmsg = response.data.message,
+          this.screenmsgtype = "success",
+          this.screenmsgicon = this.successicon,
+          this.quarter_dates = response.data.quarter_dates;
+        }).catch(error => {
+          if(error.response.data.message){
+            this.screenmsg = error.response.data.message
+          } else if(error.data.message){
+            this.screenmsg = error.data.message
+          } else {
+            this.screenmsg = error.message
+          }
+          this.screenmsgtype = "error",
+          this.screenmsgicon = this.erroricon,
+          this.code = error.response.status
+        }).finally(() => {
+          document.getElementById('add_quarter_form').reset();
+          modal.hide();
+          this.loading = false;
+        });
+        window.scrollTo(0, 400);
+      },
+      delQuarter(e) {
+        e.preventDefault();
+        this.loading = true;
+        var modal = bootstrap.Modal.getInstance(document.getElementById('modal-del-quarter'));
+        var qid = document.getElementById('del_qid').value;
+
+        axios.post(this.baseurl+'/quarter-delete.php', {
+          crossDomain: true,
+          id: qid
+        },{
+          headers: {'Content-Type': 'application/json'}
+        }).then(response => {
+          this.screenmsg = response.data.message,
+          this.screenmsgtype = "success",
+          this.screenmsgicon = this.successicon,
+          this.quarter_dates = response.data.quarter_dates;
+        }).catch(error => {
+          if(error.response.data.message){
+            this.screenmsg = error.response.data.message
+          } else if(error.data.message){
+            this.screenmsg = error.data.message
+          } else {
+            this.screenmsg = error.message
+          }
+          this.screenmsgtype = "error",
+          this.screenmsgicon = this.erroricon,
+          this.code = error.response.status
+        }).finally(() => {
+          document.getElementById('add_quarter_form').reset();
           modal.hide();
           this.loading = false;
         });

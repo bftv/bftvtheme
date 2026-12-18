@@ -12,13 +12,10 @@ import store from './store';
 /* Components */
 const TheNavigation = {
   template: '#nav-template',
-  beforeCreate() {
-    // Dispatch 'updateBaseUrl' first to ensure 'baseurl' is set
-    this.$store.dispatch('updateBaseUrl');
-  },
+
   async created() {
     await this.$store.dispatch('updateBaseUrl');
-    this.$store.dispatch('fetchUserData');
+    await this.$store.dispatch('fetchUserData');
   },
   methods: {
     loader() {
@@ -48,6 +45,9 @@ const TheNavigation = {
     },
     curlName() {
       return this.$store.state.curlName;
+    },
+    curlDep() {
+      return this.$store.state.curlDep;
     },
     authText() {
       return this.$store.state.authText;
@@ -88,7 +88,7 @@ const router = createRouter({
     { path: '/:pathMatch(.*)*', name: 'new-apps-any', component: Apps, props: true }
   ]
 });
-router.beforeEach((to, from, next) => {
+/* router.beforeEach((to, from, next) => {
   const curlRole = store.state.curlRole; // Access the role from the Vuex store
 
   // Redirect submitters from the root path to 'my-apps'
@@ -98,10 +98,20 @@ router.beforeEach((to, from, next) => {
   } else {
     next(); // Proceed with the navigation
   }
+}); */
+router.beforeEach((to) => {
+  const curlRole = store.state.curlRole;
+  if(curlRole === 'submitter' && to.name === 'new-apps'){
+    return { name: 'my-apps' };
+  }
+
+  return true;
 });
 /* End Router */
 
 /* Initialize */
+import axios from 'axios';
+axios.defaults.withCredentials = true;
 const app = Vue.createApp({});
 app.component('the-navigation', TheNavigation);
 app.use(router);

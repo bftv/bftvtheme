@@ -1,0 +1,51 @@
+<div id="inventory-block" class="inventory-main">
+    <div v-if="!$store.state.sessionLoaded" class="text-center p-5">
+        <i class="fas fa-spinner fa-spin"></i>
+        Loading...
+    </div>
+    <department-selection v-else-if="$store.state.needsDepartment"></department-selection>
+    <router-view v-else></router-view>
+
+</div>
+<template id="nav-template">
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container-fluid">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarText">
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item"><router-link :to="{name: 'inventory'}" class="nav-link">Inventory</router-link></li>
+                    <li class="nav-item"><router-link :to="{name: 'equipment'}" class="nav-link">Equipment</router-link></li>
+                    <li v-if="accessLevels.level3 || accessLevels.level3r" class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" id="nav-mgmt" data-bs-toggle="dropdown">Management</a>
+                        <ul class="dropdown-menu" aria-labelledby="nav-mgmt">
+                            <li><router-link :to="{name: 'colleges'}" class="dropdown-item" @click="loader">College Management</router-link></li>
+                            <li><router-link :to="{name: 'departments'}" class="dropdown-item" @click="loader">Department Management</router-link></li>
+                            <li><router-link :to="{name: 'labs'}" class="dropdown-item" @click="loader">Lab Management</router-link></li>
+                            <li><router-link :to="{name: 'buildings'}" class="dropdown-item" @click="loader">Building Management</router-link></li>
+                            <li><router-link :to="{name: 'users'}" class="dropdown-item" @click="loader">User Management</router-link></li>
+                        </ul>
+                    </li>
+                    <li v-if="accessLevels.level2" class="nav-item"><router-link :to="{name: 'localSettings'}" class="nav-link" @click="loader">Settings</router-link></li>
+                    <li v-if="accessLevels.level5" class="nav-item"><router-link :to="{name: 'settings'}" class="nav-link" @click="loader">Global Settings</router-link></li>
+                </ul>
+            </div>
+            <span class="navbar-text user-info">
+                <template v-if="!$store.state.masquerading">
+                    <span class="font-italic user-data-name">{{ curlName }}</span>
+                    <span class="user-data-role font-italic secondary-color ms-1">({{ curlRole }})</span>
+                    <span class="authentication">{{ authText }}</span>
+                </template>
+                <template v-else>
+                    <span class="font-italic user-data-name">{{ $store.state.realUsername }}</span>
+                    <span class="user-data-role font-italic secondary-color ms-1">({{ $store.state.realUserrole }})</span>
+                    <span class="authentication">{{ authText }}</span>
+                    <span class="authentication"><strong class="primary-color">Masking as:</strong><br/>{{ curlName }}<span class="secondary-color ms-1">({{ curlRole }})</span></span>
+                    <span class="authentication">
+                        <a href="#" @click.prevent="stopMasquerade">Unmask</a>
+                    </span>
+                </template>
+            </span>
+        </div>
+    </nav>
+</template>

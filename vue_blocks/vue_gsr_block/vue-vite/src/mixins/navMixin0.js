@@ -5,7 +5,7 @@ export var navmixin = {
       username: drupalSettings.assignments.username,
       email: drupalSettings.assignments.useremail,
       role: drupalSettings.assignments.role,
-      token: drupalSettings.assignments.token,
+      //token: drupalSettings.assignments.token,
       curlCode: '',
       curlRole: '',
       curlName: '',
@@ -22,10 +22,11 @@ export var navmixin = {
     }
   },
   beforeMount: function(){
-    axios.post('https://web.bftv.ucdavis.edu/gsr/connector.php', {
+    axios.post('https://web.bftv.ucdavis.edu/gsr/session.php', {
       crossDomain: true,
-      loginid: this.username,
-      token: this.token,
+      //loginid: this.username,
+      //token: this.token,
+      readToken: this.readToken,
       email: this.email,
       headers: {
         'Content-Type': 'application/json'
@@ -109,24 +110,40 @@ export var navmixin = {
       return crole;
     },
     authenticate(){
-      var w = 600;
-      var h = 800;
-      var url = 'https://web.bftv.ucdavis.edu/gsr/auth.php';
-      var LeftPosition = (screen.width) ? (screen.width-w)/2 : 0;
-      var TopPosition = (screen.height) ? (screen.height-h)/2 : 0;
-      var settings = 'height='+h+',width='+w+',top='+TopPosition+',left='+LeftPosition+',scrollbars=yes,resizable';
-      var popupWindow = window.open(url,"CAS - Central Authentication Service",settings);
-      window.addEventListener('message', function(e) {
-        // e.data hold the message from child
-        if(e.data == "Authenticated."){
-          popupWindow.close();
-          //return axios(originalRequest);
-          this.location.reload();
-        } else if (e.data == "Authentication failed."){
-          popupWindow.close();
-          return Promise.reject(e.data);
+      const w = 600;
+      const h = 800;
+      const frontendOrigin = window.location.origin;
+      const url = this.baseurl + '/auth.php?origin=' + encodeURIComponent(frontendOrigin);
+      const LeftPosition = screen.width ? (screen.width - w) / 2 : 0;
+      const TopPosition = screen.height ? (screen.height - h) / 2 : 0;
+      const settings = 'height=' + h + ',width=' + w + ',top=' + TopPosition + ',left=' + LeftPosition + ',scrollbars=yes,resizable';
+      const popupWindow = window.open(url, 'CAS - Central Authentication Service', settings);
+
+      const messageHandler = async (event) => {
+        const backendOrigin = new URL(this.baseurl).origin;
+        if(event.origin !== backendOrigin){
+          return;
         }
-      } , false);
+        if(event.source !== popupWindow){
+          return;
+        }
+        if(event.data === 'Authenticated.'){
+          window.removeEventListener('message', messageHandler);
+          if(popupWindow){
+            popupWindow.close();
+          }
+          await this.$store.dispatch(
+            'fetchUserData'
+          );
+          window.location.reload();
+        } else if(event.data === 'Authentication failed.'){
+          window.removeEventListener('message', messageHandler);
+          if(popupWindow){
+            popupWindow.close();
+          }
+        }
+      };
+      window.addEventListener('message', messageHandler);
     }
   }
 }

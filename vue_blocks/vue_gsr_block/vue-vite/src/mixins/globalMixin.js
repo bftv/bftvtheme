@@ -1,5 +1,27 @@
 import axios from 'axios';
 export var globalMixin = {
+  watch: {
+    pageSize(){
+      this.currentPage = 1;
+      if(this.serverSidePagination){
+        this.reloadCurrentPage();
+      } else {
+        this.updateClientPagination();
+      }
+    },
+    totalPages(newTotalPages) {
+      if (newTotalPages === 0) {
+        this.currentPage = 1;
+      } else if (this.currentPage > newTotalPages) {
+        this.currentPage = newTotalPages;
+      }
+    },
+    listData() {
+      if(!this.serverSidePagination){
+        this.updateClientPagination();
+      }
+    }
+  },
   data: function() {
     return {
       message: "",
@@ -18,8 +40,9 @@ export var globalMixin = {
       metaData: [],
       pendingTab:  false,
       departments: [],
+      quarter_dates: [],
       defaultEmails: [],
-      selectedRecord: '',
+      selectedRecord: {},
       initialState: {},
       selectedFunding: [],
       searchValue: '',
@@ -28,31 +51,66 @@ export var globalMixin = {
       otherAdditionalFundingText: '',
       approvedAM: 0,
       approvedAdvising: 0,
-      approvedPI: 0,
+      approvedPI: false,
       inherit: false,
+      viewernot: false,
       loading: true,
-      //pagination
+      //pagination and search
       currentPage: 1,
       pageSize: 25,
       totalPages: 0,
+      totalRecords: 0,
+      currentSection: '',
+      searchTimer: null,
+      suppressSearchReload: false,
       //sorting
-      currentSortColumn: null,
-      sortAscending: true,
+      currentSortColumn: 'created',
+      sortAscending: false,
+      //application history
+      selectedHistory: [],
+      historyLoading: false,
+      historyError: '',
+      //PI hiring history
+      piHiring: [],
+      piHiringLoading: false,
+      piHiringError: '',
+      isDev: window.location.hostname !== 'gsr.caes.ucdavis.edu'
     }
   },
 
   methods: {
-    getDataList: function(url, type, section=null){
-      axios.post(url, {
-        myid: this.username,
-        token: this.token
-      }).then(response => {//console.log(response);
-        if(type == 'data'){
-          this.allListData = response.data.data;
-          this.listData = response.data.data;
+    getDataList: function(url, type, section=null, retryCount=0){
+      this.loading = true;
+      const requestedSection = this.hasAdvancedSearchFilters ? 'all' : section;
+      return axios.post(url, {
+        readToken: this.readToken,
+        page: this.currentPage,
+        pageSize: Number(this.pageSize),
+        section: requestedSection,
+        sn: this.$route.query.sn || null,
+        searchGsr: this.searchTextGsr || '',
+        searchPi: this.searchTextPi || '',
+        searchStatus: this.searchStatus || '',
+        searchDepartment: this.searchDepartment || '',
+        quickAppType: this.quickAppType || '',
+        advancedSearch: {
+          ...this.advancedSearch
+        },
+        sortColumn: this.currentSortColumn,
+        sortDirection: this.sortAscending ? 'asc' : 'desc'
+      }).then(response => { console.log(response);
+        if(type === 'data'){
+          const pagination = response.data.pagination || {};
+          this.totalRecords = Number(pagination.totalRecords) || 0;
+          this.totalPages = Number(pagination.totalPages) || 0;
+          this.currentPage = Number(pagination.currentPage) || 1;
+
+          this.allListData = Array.isArray(response.data.data) ? response.data.data : [];
+          this.listData = [...this.allListData];
           this.metaData = response.data.metadata;
-          this.departments = response.data.departments;
-          var id = false;
+          this.departments = response.data.departments || [];
+          this.quarter_dates = response.data.quarter_dates || [];
+          let id = false;
           if(this.$route.query.sn){
             id = this.$route.query.sn
           }
@@ -60,35 +118,24 @@ export var globalMixin = {
             this.currentOriginalListData = this.listData;
             this.filterObjectByKeyValue("sn", id);
           } else {
-            if(this.curlRole != 'submitter'){
-              if(section == 'new'){
-                this.filterObjectByKeyValue("status", "new");
-                this.pendingTab = false;
-                this.screenmsg = '';
-              } else if (section == 'pending'){
-                this.filterObjectByKeyValue("status", "pending");
+            if(this.curlRole !== 'submitter'){
+              if (section === 'pending') {
                 this.pendingTab = true;
-                this.screenmsg = '';
-              } else if (section == 'completed'){
-                this.filterObjectByKeyValue("status", "completed");
+              } else {
                 this.pendingTab = false;
-                this.screenmsg = '';
-              } else if (section == 'rejected'){
-                this.filterObjectByKeyValue("status", "rejected");
-                this.pendingTab = false;
-                this.screenmsg = '';
-              } else if(section == 'all'){
-                this.pendingTab = false;
-                this.screenmsg = '';
               }
+              this.screenmsg = '';
             }
             this.currentOriginalListData = this.listData;
-            this.clearSearch();
+            //this.clearSearch();
           }
-        } else if(type == 'users'){
-          this.listData = response.data.users,
-          this.departments = response.data.departments,
-          this.listData.sort(this.sortFname)
+        } else if(type === 'users'){
+          this.listData = Array.isArray(response.data.users) ? response.data.users : [];
+          this.$nextTick(() => {
+            this.updateClientPagination();
+          });
+          this.departments = response.data.departments || [];
+          this.listData.sort(this.sortFname);
         } else {
           this.listData = response.data.dataList;
           if(response.data.departments){
@@ -97,28 +144,67 @@ export var globalMixin = {
           if(response.data.emailList){
             this.defaultEmails = response.data.emailList
           }
+          this.quarter_dates = response.data.quarter_dates || [];
         }
-        this.resetQuickSearch();
         this.message = response.data.message,
         this.success = response.data.success,
         this.code = response.data.code
-        this.totalPages = Math.ceil(this.listData.length / this.pageSize);
-      }).catch(error => {//console.log(error);
-          if(type='data'){
-            if (error.response && error.response.status === 409) { // Adjust status code as necessary
-              setTimeout(this.getDataList(url, type, section), 2000); // Retry after 2 seconds
-            }
+      }).catch(error => {
+          if(type === 'data' && error.response?.status === 409 && retryCount < 3){
+            setTimeout(() => {
+              this.getDataList(url, type, section, retryCount + 1);
+            }, 2000);
+            return;
           }
-          if(error.response.status == 404 || error.response.status == 403 || error.response.status == 401 || error.response.status == 400){
-            this.screenmsg = error.response.data.message,
+          const status = error.response?.status;
+          if([400, 401, 403, 404].includes(status)){
+            this.screenmsg = error.response?.data?.message || 'There was a problem loading the data.';
             this.screenmsgtype = "error",
             this.screenmsgicon = this.erroricon,
-            this.code = error.response.status,
+            this.code = status,
+            this.hidebody = true
+          } else {
+            this.screenmsg = 'Unable to connect to the server.';
+            this.screenmsgtype = 'error';
+            this.screenmsgicon = this.erroricon;
             this.hidebody = true
           }
       }).finally(() => {
-        this.loading = false
+        this.loading = false;
       })
+    },
+    getHistoryData: function (url, sn, type) {
+      this.historyLoading = true;
+      this.historyError = '';
+      return axios.post(url, {
+        readToken: this.readToken,
+        sn: sn,
+        app_type: type
+      }).then(response => {
+        this.selectedHistory = response.data.log || [];
+      }).catch(error => {
+        this.selectedHistory = [];
+        this.historyError = 'Unable to load the history for this record.';
+      }).finally(() => {
+        this.historyLoading = false;
+      });
+    },
+    getPiHiringData: function(url, piEmail, depid) {
+      this.piHiringLoading = true;
+      this.piHiringError = '';
+      this.piHiring = [];
+      return axios.post(url, {
+        readToken: this.readToken,
+        pi_email: piEmail,
+        depid: depid
+      }).then(response => {
+        this.piHiring = response.data.pi_hiring?.data || [];
+      }).catch(error => {
+        this.piHiring = [];
+        this.piHiringError = error.response?.data?.message || 'Unable to load hiring history for this supervisor.';
+      }).finally(() => {
+        this.piHiringLoading = false;
+      });
     },
     sortFname: function(a, b){
       if(a['firstname'] === b['firstname']){
@@ -128,6 +214,9 @@ export var globalMixin = {
       }
     },
     convertDateFormat(dateString, type, time=false) {
+      if(!dateString){
+        return '';
+      }
       if(type == 'date'){
         const dateParts = dateString.split('-');
         if (dateParts.length === 3) {
@@ -140,6 +229,9 @@ export var globalMixin = {
         }
       } else if(type == 'datetime'){
         const [datePart, timePart] = dateString.split(' ');
+        if(!datePart || !timePart){
+          return 'Invalid date format';
+        }
         const dateParts = datePart.split('-');
         const [hours, minutes, seconds] = timePart.split(':');
         if (dateParts.length === 3 && hours && minutes && seconds) {
@@ -159,26 +251,31 @@ export var globalMixin = {
           return 'Invalid date format';
         }
       }
+      return '';
     },
-    filterObjectByKeyValue(key, value) {
-      if (value != 'pending') {
-        this.listData = this.listData.filter(obj => obj[key] === value);
-      } else {
-        this.listData = this.listData.filter(obj =>
-          obj[key] === value || obj.status === "reviewed" || obj.status === "pi_approved"
-        );
+    filterObjectByKeyValue(key, value){
+      if(!Array.isArray(this.listData)){
+        this.listData = [];
+        return;
+      }
+      if(value !== 'pending'){
+        this.listData = this.listData.filter(obj => {
+          return obj && obj[key] === value;
+        });
+      } else{
+        this.listData = this.listData.filter(obj => {
+          return obj && (
+            obj[key] === value ||
+            obj.status === 'reviewed' ||
+            obj.status === 'pi_approved'
+          );
+        });
       }
     },
     selectRecord: function(row){
       this.selectedRecord = { ...row };
-      if(this.selectedRecord.grad_group){
-        if(!['GBSE', 'GFSC', 'GVEN'].includes(this.selectedRecord.grad_group)){
-          if (this.selectedRecord.grad_group !== 'Other') {
-            this.selectedRecord.other_grad_group = this.selectedRecord.grad_group
-          }
-          this.selectedRecord.grad_group = 'Other'
-        }
-      }
+      this.selectedHistory = [];
+      this.historyError = '';
       if(this.selectedRecord.additional_funding){
         this.selectedFunding = this.selectedRecord.additional_funding.split(',').map(item => item.trim());
         const predefinedOptions = ['None', 'External Fellowship', 'Internal Fellowship', 'TAship'];
@@ -188,40 +285,54 @@ export var globalMixin = {
           this.otherAdditionalFundingText = otherOptions.join(', ');
         }
       }
-      if(this.selectedRecord.user_history){
-        var users = this.selectedRecord.user_history.split(';');
-        var datesArray = this.selectedRecord.affected_dates.split(';');
-        var actions = this.selectedRecord.history_notes.split(';');
-        this.selectedRecord.history = [];
-        for (var i = 0; i < users.length; i++) {
-          this.selectedRecord.history.push({
-            user: i < users.length ? users[i] : '',
-            date: i < datesArray.length ? datesArray[i] : '',
-            action: i < actions.length ? actions[i] : ''
-          });
-        }
+      //get history
+      if(this.selectedRecord.sn && this.selectedRecord.app_type){
+        var url = this.baseurl+'/data-history-get.php';
+        this.getHistoryData(url, this.selectedRecord.sn, this.selectedRecord.app_type);
       }
+
+
       if(this.selectedRecord.approved_am){
         this.approvedAM = 1
       }
       if(this.selectedRecord.approved_advising){
         this.approvedAdvising = 1
       }
-      if(this.selectedRecord.status == 'pi_approved'){
-        this.approvedPI = 1
+      this.approvedPI = Number(this.selectedRecord?.approved_pi) === 1;
+    },
+    selectPiRecord: function(row) {
+      this.selectedRecord = { ...row };
+      this.piHiring = [];
+      this.piHiringError = '';
+      if(this.selectedRecord.pi_email && this.selectedRecord.depid){
+        const url = this.baseurl + '/data-pi-hiring.php';
+        this.getPiHiringData(url, this.selectedRecord.pi_email, this.selectedRecord.depid);
       }
+    },
+    selectOtherRecord(row){
+      this.selectedRecord = { ...row };
     },
     unsetSelectedRecord: function(){
       this.selectedFunding = [];
       this.selectedRecord = {};
+      this.selectedHistory = [];
+      this.historyError = '';
       this.otherAdditionalFunding = 0;
       this.otherAdditionalFundingText = '';
       this.approvedAM = 0;
       this.approvedAdvising = 0;
-      this.approvedPI = 0;
+      this.approvedPI = false;
+      this.piHiring = [];
+      this.piHiringError = '';
+      this.piHiringLoading = false;
     },
     updateField(fieldName, event) {
       this.selectedRecord[fieldName] = event.target.value;
+    },
+    updateMultipleValueField(fieldName, index, event, delimiter = ';') {
+      const valuesArray = this.selectedRecord[fieldName].split(delimiter);
+      valuesArray[index] = event.target.value;
+      this.selectedRecord[fieldName] = valuesArray.join(delimiter);
     },
     statusAnalyzer(status, sent=0, piapproved=0, change_request=0){
       if(status == 'new'){
@@ -244,95 +355,251 @@ export var globalMixin = {
         return 'Rejected';
       }
     },
+    statusAnalyzerOther(status){
+      if(status == 'new'){
+        return 'Pending Advising Review';
+      } else if(status == 'reviewed'){
+        return 'Waiting DocuSign Initiation';
+      } else if(status == 'pending'){
+        return 'Pending Signature';
+      } else if(status == 'completed'){
+        return 'Completed';
+      } else if(status == 'rejected'){
+        return 'Rejected';
+      }
+    },
     matchesSearch(fieldValue, searchText) {
       return fieldValue.toLowerCase().includes(searchText.toLowerCase());
     },
-    resetQuickSearch(){
-      this.searchTextGsr = '';
-      this.searchTextPi = '';
-      this.searchAptType = '';
-      this.searchStatus = '';
-      this.searchTextUser = '';
-      this.searchDepartment = '';
-      this.searchRole = '';
-      this.searchTextDep = '';
-      this.searchParent = '';
-    },
-    loader: function(){
-      this.loading = true;
-    },
     authenticate(){
-      var w = 600;
-      var h = 800;
-      var url = this.baseurl+'/auth.php';
-      var LeftPosition = (screen.width) ? (screen.width-w)/2 : 0;
-      var TopPosition = (screen.height) ? (screen.height-h)/2 : 0;
-      var settings = 'height='+h+',width='+w+',top='+TopPosition+',left='+LeftPosition+',scrollbars=yes,resizable';
-      var popupWindow = window.open(url,"CAS - Central Authentication Service",settings);
-      window.addEventListener('message', function(e) {
-        // e.data hold the message from child
-        if(e.data == "Authenticated."){
-          popupWindow.close();
-          //return axios(originalRequest);
-          this.location.reload();
-        } else if (e.data == "Authentication failed."){
-          popupWindow.close();
-          return Promise.reject(e.data);
+      const w = 600;
+      const h = 800;
+      const frontendOrigin = window.location.origin;
+      const url = this.baseurl + '/auth.php?origin=' + encodeURIComponent(frontendOrigin);
+      const LeftPosition = screen.width ? (screen.width - w) / 2 : 0;
+      const TopPosition = screen.height ? (screen.height - h) / 2 : 0;
+      const settings = 'height=' + h + ',width=' + w + ',top=' + TopPosition + ',left=' + LeftPosition + ',scrollbars=yes,resizable';
+      const popupWindow = window.open(url, 'CAS - Central Authentication Service', settings);
+
+      const messageHandler = async (event) => {
+        const backendOrigin = new URL(this.baseurl).origin;
+        if(event.origin !== backendOrigin){
+          return;
         }
-      } , false);
+        if(event.source !== popupWindow){
+          return;
+        }
+        if(event.data === 'Authenticated.'){
+          window.removeEventListener('message', messageHandler);
+          if(popupWindow){
+            popupWindow.close();
+          }
+          const result = await this.$store.dispatch(
+            'fetchUserData'
+          );
+          if(result?.authenticated === true){
+            //window.location.reload();
+            return;
+          } else {
+              console.error('CAS succeeded but backend session was not available.');
+          }
+        }
+      };
+      window.addEventListener('message', messageHandler);
     },
-    goToPage(pageNumber) {
-      this.currentPage = pageNumber;
+    goToPage: function (page){
+      const requestedPage = Number(page);
+      if(requestedPage < 1 || requestedPage > this.totalPages || requestedPage === this.currentPage){
+        return;
+      }
+      this.currentPage = requestedPage;
+      if(this.serverSidePagination){
+        this.reloadCurrentPage();
+      }
     },
     nextPage() {
-      if (this.currentPage < this.totalPages) {
-        this.currentPage++;
+      if(this.currentPage >= this.totalPages){
+        return;
+      }
+      this.currentPage++;
+      if(this.serverSidePagination){
+        this.reloadCurrentPage();
       }
     },
     prevPage() {
-      if (this.currentPage > 1) {
-        this.currentPage--;
+      if(this.currentPage <= 1){
+        return;
+      }
+      this.currentPage--;
+      if(this.serverSidePagination){
+        this.reloadCurrentPage();
       }
     },
     firstPage() {
+      if(this.currentPage === 1){
+        return;
+      }
       this.currentPage = 1;
+      if(this.serverSidePagination){
+        this.reloadCurrentPage();
+      }
     },
     lastPage() {
+      if(this.totalPages === 0 || this.currentPage === this.totalPages){
+        return;
+      }
       this.currentPage = this.totalPages;
+      if(this.serverSidePagination){
+        this.reloadCurrentPage();
+      }
+    },
+    async reloadCurrentPage() {
+      await this.getDataList(this.baseurl + '/data-get.php', 'data', this.currentSection);
+      await this.$nextTick();
+      if(this.currentSection === 'pending'){
+        this.initializePopovers();
+      }
+    },
+    updateClientPagination() {
+      const totalRecords = Number(this.fullLength || 0);
+      const pageSize = Number(this.pageSize || 25);
+      this.totalRecords = totalRecords;
+      this.totalPages = totalRecords > 0 ? Math.ceil(totalRecords / pageSize) : 0;
+      if(this.totalPages === 0){
+        this.currentPage = 1;
+      } else if(this.currentPage > this.totalPages){
+        this.currentPage = this.totalPages;
+      }
+    },
+    resetClientPagination() {
+      this.currentPage = 1;
+      this.$nextTick(() => {
+        this.updateClientPagination();
+      });
+    },
+    reloadSearch: function() {
+      clearTimeout(this.searchTimer);
+      this.searchTimer =
+        setTimeout(() => {
+          this.currentPage = 1;
+          this.reloadCurrentPage();
+        }, 400);
     },
     sortData(column) {
-      if (this.currentSortColumn === column) {
+      if(this.currentSortColumn === column){
         this.sortAscending = !this.sortAscending;
       } else {
         this.currentSortColumn = column;
         this.sortAscending = true;
       }
-
+      if(this.serverSidePagination){
+        this.currentPage = 1;
+        this.reloadCurrentPage();
+        return;
+      }
       this.listData.sort((a, b) => {
         let valA = a[column];
         let valB = b[column];
+        if(valA === null && valB === null) return 0;
+        if(valA === null) return this.sortAscending ? 1 : -1;
+        if(valB === null) return this.sortAscending ? -1 : 1;
+        const columnName = column.toLowerCase();
 
-        // Handle null values
-        if (valA === null && valB === null) return 0;
-        if (valA === null) return this.sortAscending ? 1 : -1;
-        if (valB === null) return this.sortAscending ? -1 : 1;
-
-        // Check if the column is a date
-        if (column.toLowerCase().includes('date') || column.toLowerCase() == 'created' || column.toLowerCase() == 'changed') {
+        if(columnName.includes('date') || columnName === 'created' || columnName === 'changed' ){
           valA = valA ? new Date(valA) : null;
           valB = valB ? new Date(valB) : null;
         }
-
-        // Main comparison
-        if (valA < valB) return this.sortAscending ? -1 : 1;
-        if (valA > valB) return this.sortAscending ? 1 : -1;
+        if(typeof valA === 'string'){
+          valA = valA.toLowerCase();
+        }
+        if(typeof valB === 'string'){
+          valB = valB.toLowerCase();
+        }
+        if(valA < valB){
+          return this.sortAscending ? -1 : 1;
+        }
+        if(valA > valB){
+          return this.sortAscending ? 1 : -1;
+        }
         return 0;
       });
     },
   },
   computed: {
-    fullLength() {
-      return this.listData.length;
+    fullLength(){
+      return Array.isArray(this.listData)
+        ? this.listData.length
+        : 0;
+    },
+    filteredData(){
+      return this.listData;
+    },
+    filteredListData() {
+      return Array.isArray(this.listData) ? this.listData : [];
+    },
+    visiblePages(){
+      const pages = [];
+      const total = this.totalPages;
+      const current = this.currentPage;
+      const pageWindow = 2;
+      if(total <= 0){
+        return pages;
+      }
+      if(total <= 7){
+        for(let page = 1; page <= total; page++){
+          pages.push(page);
+        }
+        return pages;
+      }
+      pages.push(1);
+      let startPage = Math.max(2, current - pageWindow);
+      let endPage = Math.min(total - 1, current + pageWindow);
+
+      if(current <= 4){
+        startPage = 2;
+        endPage = 5;
+      }
+      if(current >= total - 3){
+        startPage = total - 4;
+        endPage = total - 1;
+      }
+
+      if(startPage > 2){
+        pages.push('start-ellipsis');
+      }
+      for(let page = startPage; page <= endPage; page++){
+        pages.push(page);
+      }
+      if(endPage < total - 1){
+        pages.push('end-ellipsis');
+      }
+      pages.push(total);
+      return pages;
+    },
+    startRecord() {
+      if(this.totalRecords === 0 || this.listData.length === 0){
+        return 0;
+      }
+      return ((this.currentPage - 1) * Number(this.pageSize)) + 1;
+    },
+    endRecord() {
+      if(this.totalRecords === 0 || this.listData.length === 0){
+        return 0;
+      }
+      return Math.min(
+        this.currentPage *
+          Number(this.pageSize),
+        this.totalRecords
+      );
+    },
+    hasActiveFilters() {
+      return !!(
+        this.searchTextGsr ||
+        this.searchTextPi ||
+        this.searchStatus ||
+        this.searchDepartment ||
+        this.quickAppType
+      );
     },
     inheritSettings: {
       get() {
@@ -340,6 +607,14 @@ export var globalMixin = {
       },
       set(value) {
         this.selectedRecord.inherit_settings = value ? '1' : '0';
+      }
+    },
+    viewerNotification: {
+      get() {
+        return this.selectedRecord.notification_view === '1';
+      },
+      set(value) {
+        this.selectedRecord.notification_view = value ? '1' : '0';
       }
     },
     curlRole() {
@@ -350,6 +625,9 @@ export var globalMixin = {
     },
     curlTeam() {
       return this.$store.state.curlTeam;
+    },
+    curlDep() {
+      return this.$store.state.curlDep;
     },
     curlDev() {
       return this.$store.state.curlDev;
@@ -375,8 +653,8 @@ export var globalMixin = {
     username() {
       return this.$store.state.username;
     },
-    token() {
-      return this.$store.state.token;
+    readToken() {
+      return this.$store.state.readToken;
     },
     baseurl() {
       return this.$store.state.baseurl;
