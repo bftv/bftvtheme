@@ -1,5 +1,5 @@
 /* Main URLs */
-mainURL = 'https://web.bftv.ucdavis.edu/assignments/get-singles.php';
+mainURL = 'https://web2.bftv.ucdavis.edu/assignments/get-singles.php';
 const blockID = document.getElementsByClassName('vue-single-assignment-block')[0].id;
 /* End Main URLs */
 
