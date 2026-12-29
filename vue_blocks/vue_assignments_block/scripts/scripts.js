@@ -1,7 +1,7 @@
 const blockID = document.getElementsByClassName('vue-assignments-block')[0].id;
 
 /* const api = axios.create({
-    baseURL: 'https://web2.bftv.ucdavis.edu/assignments/test.php',
+    baseURL: 'https://web.bftv.ucdavis.edu/assignments/test.php',
 }); */
 
 axios.interceptors.response.use(
@@ -11,7 +11,7 @@ axios.interceptors.response.use(
         if(error.code == 'ERR_NETWORK' || error.response.status == 401){
             w = 600;
             h = 800;
-            url = 'https://web2.bftv.ucdavis.edu/assignments/auth.php';
+            url = 'https://web.bftv.ucdavis.edu/assignments/auth.php';
             LeftPosition = (screen.width) ? (screen.width-w)/2 : 0;
             TopPosition = (screen.height) ? (screen.height-h)/2 : 0;
             settings = 'height='+h+',width='+w+',top='+TopPosition+',left='+LeftPosition+',scrollbars=yes,resizable';
@@ -50,7 +50,7 @@ var navmixin = {
         }
     },
     beforeMount: function(){
-        axios.post('https://web2.bftv.ucdavis.edu/assignments/connector.php', {
+        axios.post('https://web.bftv.ucdavis.edu/assignments/connector.php', {
             crossDomain: true,
             loginid: this.username,
             token: this.token,
@@ -235,7 +235,7 @@ var mixin = {
             modal = bootstrap.Modal.getInstance(document.getElementById('modal-add-user'));
             usrloginid = document.getElementById('usrloginid').value;
             usremail = document.getElementById('useremail').value;
-            axios.post('https://web2.bftv.ucdavis.edu/assignments/users-add.php', {
+            axios.post('https://web.bftv.ucdavis.edu/assignments/users-add.php', {
                 crossDomain: true,
                 loginid: usrloginid,
                 email: usremail,
@@ -280,7 +280,7 @@ var mixin = {
             } else {
                 action = 'save'
             }
-            axios.post('https://web2.bftv.ucdavis.edu/assignments/users-update.php', {
+            axios.post('https://web.bftv.ucdavis.edu/assignments/users-update.php', {
                 crossDomain: true,
                 loginid: usrloginid,
                 role: usrrole,
@@ -314,7 +314,7 @@ var mixin = {
             e.preventDefault();
             this.loading = true;
             modal = bootstrap.Modal.getInstance(document.getElementById('modal-faculty'));
-            axios.post('https://web2.bftv.ucdavis.edu/assignments/pi-update.php', {
+            axios.post('https://web.bftv.ucdavis.edu/assignments/pi-update.php', {
                 crossDomain: true,
                 myid: this.username,
                 token: this.token,
@@ -380,7 +380,7 @@ var mixin = {
                 col = 'pay';
             }
 
-            axios.post('https://web2.bftv.ucdavis.edu/assignments/staff-update.php', {
+            axios.post('https://web.bftv.ucdavis.edu/assignments/staff-update.php', {
                 crossDomain: true,
                 myid: this.username,
                 token: this.token,
@@ -527,7 +527,7 @@ const listPI = {
     template: '#list-pi-template',
 
     mounted: function(){
-        url = 'https://web2.bftv.ucdavis.edu/assignments/data-get.php',
+        url = 'https://web.bftv.ucdavis.edu/assignments/data-get.php',
         this.getDataList(url, 'people')
     },
 
@@ -541,7 +541,7 @@ const listStaff = {
     template: '#list-staff-template',
 
     mounted: function(){
-        url = 'https://web2.bftv.ucdavis.edu/assignments/data-get.php',
+        url = 'https://web.bftv.ucdavis.edu/assignments/data-get.php',
         this.getDataList(url, 'people')
     },
 }
@@ -551,7 +551,7 @@ const listUsers = {
     template: '#list-users-template',
 
     mounted: function(){
-        url = 'https://web2.bftv.ucdavis.edu/assignments/users-get.php',
+        url = 'https://web.bftv.ucdavis.edu/assignments/users-get.php',
         this.getDataList(url, 'users')
     },
 }
@@ -568,9 +568,9 @@ const syncData = {
         syncData: function(type) {
             this.loading = true;
             if(type == 'pi'){
-                url = 'https://web2.bftv.ucdavis.edu/assignments/sync.php?mode=pi';
+                url = 'https://web.bftv.ucdavis.edu/assignments/sync.php?mode=pi';
             } else if(type == 'staff'){
-                url = 'https://web2.bftv.ucdavis.edu/assignments/sync.php?mode=staff';
+                url = 'https://web.bftv.ucdavis.edu/assignments/sync.php?mode=staff';
             }
             axios.get(url).then(response => {
                 this.screenmsg = response.data.message,

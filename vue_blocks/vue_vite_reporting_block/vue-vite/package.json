@@ -10,14 +10,14 @@
   },
   "dependencies": {
     "axios": "^1.7.7",
-    "vite-plugin-externals": "^0.6.2",
     "vue": "^3.2.37",
     "vue-router": "^4.1.6",
     "vue-select": "^4.0.0-beta.6",
     "vuex": "^4.0.2"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^5.2.4",
-    "vite": "^6.3.5"
+    "@vitejs/plugin-vue": "^6.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-externals": "^0.6.2"
   }
 }

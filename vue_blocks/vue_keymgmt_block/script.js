@@ -3,8 +3,8 @@ const host = window.location.hostname;
 
 if (host === 'www.bftv.ucdavis.edu') {
   mainURL = 'https://web.bftv.ucdavis.edu/keycardmgmt/';
-} else if(host === 'bftv.local') {
-	mainURL = 'https://web-dev.bftv.ucdavis.edu/keycardmgmt-dev/';
+} else if(host === 'bftv.local' || host === 'test.bftv.ucdavis.edu') {
+	mainURL = 'https://web.bftv.ucdavis.edu/keycardmgmt-dev/';
 }
 const blockID = document.getElementsByClassName('vue-keymgmt-block')[0].id;
 window.onmessage = function(event){

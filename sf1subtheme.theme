@@ -59,14 +59,6 @@ function gsr_base64url_encode($data) {
 }
 
 function gsr_get_read_secret() {
-	/* $secretFile = __DIR__ . '/gsr-secret.php';
-	if(file_exists($secretFile)){
-		$gsrReadSecret = null;
-		require $secretFile;
-		if(!empty($gsrReadSecret)){
-			return $gsrReadSecret;
-		}
-	} */
 	$secret = \Drupal::state()->get(
 			'bftv.gsr_read_secret'
 	);
@@ -152,10 +144,10 @@ function sf1subtheme_preprocess_node(array &$vars) {//var_dump($vars['node']);
 	$current_user = \Drupal::currentUser();
 	$node = $vars['node']->id();
 	if ($node) { // check we have a node object.
-		// 6198/6356 = dev assignment / live assignment
-		// 6381/6421 = dev gsr / live gsr
-		// 6382/6471 = dev reporting / live reporting
-		//6386 = bftv dev inventory
+		// 6198/6356 = dev assignment (bftvtest) / live assignment & new dev (test.bftv)
+		// 6381/6421 = dev gsr (bftvtest) / new dev (test.bftv)
+		// 6382/6471 = dev reporting (bftvtest) / live reporting & new dev (test.bftv)
+		//6386 & 6841 = bftv dev inventory (bftvtest) & new dev inventory (test.bftv)
 
 		//temporary 6385 dev, 5786 bftv prod, 31 prod on gsr website
 		if ($node == 6385 || $node == 5786 || $node == 31) {
@@ -228,62 +220,66 @@ function sf1subtheme_preprocess_node(array &$vars) {//var_dump($vars['node']);
 		}// end temporary
 
 
-		$allowedNodes = [6198, 6356, 6381, 6421, 6382, 6471, 6386];
-		if (in_array($node, $allowedNodes)) {
-			$cache_metadata = new CacheableMetadata();
+		$allowedNodes = [6198, 6356, 6381, 6421, 6382, 6471, 6386, 6841];
+		// Applications using signed read-token authentication.
+		$readTokenNodes = [6381, 6421, 6386, 6841];
+
+		if (in_array((int) $node, $allowedNodes, true)) {
+			$usesReadToken = in_array((int) $node, $readTokenNodes, true);
+			$cache_metadata = CacheableMetadata::createFromRenderArray($vars);
 			$cache_metadata->addCacheContexts(['user']);
-			$vars['#cache']['contexts'] = $cache_metadata->getCacheContexts();
+			$cache_metadata->setCacheMaxAge(0);
+			$cache_metadata->applyTo($vars);
 			$uid = $current_user->id();
 			$role = $current_user->getRoles();
-      $cas = \Drupal::service('cas.user_manager') ->getCasUsernameForAccount($uid);
-
-			if($cas){
-				$email = $current_user->getEmail();
-				$token = '';
-				if(!in_array((int) $node, [6381, 6421, 6386], true)){//for reporting and assignment
-					$token = \Drupal::service('session')->getId();
-        	$token = base64_encode($token);
-				} else {//gsr
-					$gsrReadSecret = gsr_get_read_secret();
-					if($gsrReadSecret){
-						$readToken = gsr_create_read_token($cas, $email, $gsrReadSecret);
+			$cas = \Drupal::service('cas.user_manager')
+					->getCasUsernameForAccount($uid);
+			$token = 'none';
+			$readToken = 'none';
+			$email = 'none';
+			if ($current_user->isAuthenticated() && $cas) {
+					$email = $current_user->getEmail();
+					if ($usesReadToken) {
+							// GSR and Inventory.
+							$gsrReadSecret = gsr_get_read_secret();
+							if ($gsrReadSecret) {
+									$readToken = gsr_create_read_token(
+											$cas,
+											$email,
+											$gsrReadSecret
+									);
+							} else {
+									\Drupal::logger('gsr')->error(
+											'GSR read-token signing secret is unavailable.'
+									);
+							}
 					} else {
-						$readToken = 'none';
-						\Drupal::logger('gsr')->error('GSR read-token signing secret is unavailable.');
+							// Reporting and Assignments.
+							$token = base64_encode(
+									\Drupal::service('session')->getId()
+							);
+
 					}
-				}
 			} else {
-				$cas = 'anonymous';
-        $token = 'none';
-        $readToken = 'none';
-        $email = 'none';
+					$cas = 'anonymous';
 			}
-
-			if(in_array('site_manager', $role) || in_array('site_builder', $role)){
-				$role = 'admin';
-			} elseif(in_array('contributer', $role) || in_array('editor', $role)){
-				$role = 'editor';
-			} elseif(in_array('anonymous', $role)){
-				$role = 'anonymous';
+			if (in_array('site_manager', $role) || in_array('site_builder', $role)) {
+					$role = 'admin';
+			} elseif (in_array('contributer', $role) || in_array('editor', $role)) {
+					$role = 'editor';
+			} elseif (in_array('anonymous', $role)) {
+					$role = 'anonymous';
 			}
-
-			//expose to JS
-			if(!in_array((int) $node, [6381, 6421, 6386], true)){
-				$vars['#attached']['drupalSettings']['assignments'] = [
+			$vars['#attached']['drupalSettings']['assignments'] = [
 					'username' => $cas,
 					'useremail' => $email,
-					'role' => $role,
-					'token' => $token
-				];
+					'role' => $role
+			];
+			if ($usesReadToken) {
+					$vars['#attached']['drupalSettings']['assignments']['read_token'] = $readToken;
 			} else {
-				$vars['#attached']['drupalSettings']['assignments'] = [
-					'username' => $cas,
-					'useremail' => $email,
-					'role' => $role,
-					'read_token' => $readToken
-				];
+					$vars['#attached']['drupalSettings']['assignments']['token'] = $token;
 			}
-
 		}
 	}
 }
